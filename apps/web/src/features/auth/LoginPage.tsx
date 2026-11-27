@@ -1,13 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { authenticationUrl, invitationDestination } from './invitationRedirect';
 import { Eye, EyeOff, Lock, LogIn, Mail } from 'lucide-react';
 import { useAuth } from './useAuth';
 import { validateLoginFields, type LoginFormErrors } from './validators';
 import { AuthLayoutShell } from './components/AuthLayoutShell';
-import { DemoAccountsPanel } from './components/DemoAccountsPanel';
-import { Alert, Button, Input } from '../../design-system';
+import { Alert, Button, Input, StaggerGroup, StaggerItem } from '../../design-system';
 import { useTranslation } from '../../i18n';
+
+const DemoAccountsPanel = lazy(() =>
+  import('./components/DemoAccountsPanel').then((mod) => ({ default: mod.DemoAccountsPanel }))
+);
 
 interface LoginLocationState {
   registeredEmail?: string;
@@ -87,14 +90,15 @@ export const LoginPage: React.FC = () => {
 
   return (
     <AuthLayoutShell>
-      {/* Main Auth Card */}
-      <section className="bg-white border border-slate-200/90 rounded-2xl shadow-[0_16px_44px_-16px_rgba(15,23,42,0.1)] p-6 sm:p-7 space-y-5">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl font-bold text-[#0F172A] tracking-tight">
-            {t('auth.loginTitle')}
-          </h1>
-          <p className="text-sm text-[#475569] leading-relaxed">{t('auth.loginSubtitle')}</p>
-        </div>
+      <StaggerGroup preset="sections" className="space-y-4">
+        {/* Main Auth Card */}
+        <StaggerItem as="section" className="bg-white border border-slate-200/90 rounded-2xl shadow-[0_16px_44px_-16px_rgba(15,23,42,0.1)] p-6 sm:p-7 space-y-5">
+          <div className="space-y-1">
+            <h1 className="font-display text-2xl font-bold text-[#0F172A] tracking-tight">
+              {t('auth.loginTitle')}
+            </h1>
+            <p className="text-sm text-[#475569] leading-relaxed">{t('auth.loginSubtitle')}</p>
+          </div>
 
         {showRegisteredBanner && (
           <Alert
@@ -190,9 +194,16 @@ export const LoginPage: React.FC = () => {
             {t('auth.createOne')}
           </Link>
         </div>
-      </section>
+        </StaggerItem>
 
-      {isMockMode && <DemoAccountsPanel onSelectDemoAccount={handleSelectDemoAccount} />}
+        {isMockMode && (
+          <StaggerItem>
+            <Suspense fallback={null}>
+              <DemoAccountsPanel onSelectDemoAccount={handleSelectDemoAccount} />
+            </Suspense>
+          </StaggerItem>
+        )}
+      </StaggerGroup>
     </AuthLayoutShell>
   );
 };

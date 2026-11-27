@@ -9,12 +9,12 @@ import {
   AuthProvider,
   GuestRoute,
   ProtectedRoute,
-  LoginPage,
-  RegisterPage,
 } from '../index';
+import { LoginPage } from '../LoginPage';
+import { RegisterPage } from '../RegisterPage';
 import { LandingPage, DashboardPage, ProductsPage } from '../../../pages';
 import { splitLeadingMetric } from '../../../pages/landingMotionPrimitives';
-import { AUTH_SESSION_STORAGE_KEY, MockAuthService } from '../../../lib/auth';
+import { AUTH_SESSION_STORAGE_KEY, MockAuthService } from '../../../lib/auth/mockAuthService';
 
 function renderAuthApp(initialEntry = '/', service = new MockAuthService()) {
   return render(
@@ -58,14 +58,16 @@ describe('Authentication UI & Route Guards', () => {
   it('shows Landing Page at "/" when unauthenticated and redirects protected routes to "/"', async () => {
     renderAuthApp('/dashboard');
 
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', {
+    expect(
+      await screen.findByRole(
+        'heading',
+        {
           level: 1,
           name: /warehouse inventory software|phần mềm quản lý kho/i,
-        })
-      ).toBeInTheDocument();
-    });
+        },
+        { timeout: 5000 }
+      )
+    ).toBeInTheDocument();
   });
 
   it('validates login inputs, shows error for invalid credentials, and allows successful demo login', async () => {

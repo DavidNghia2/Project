@@ -1,12 +1,10 @@
 export * from './types';
 export * from './authService';
-export * from './mockAuthService';
 export * from './supabaseAuthService';
 export {
-  DEMO_ACCOUNTS,
+  AUTH_SESSION_STORAGE_KEY,
   evaluatePasswordPolicy,
   isValidEmailFormat,
   computeAvatarInitials,
-  type DemoAccountSummary,
   type PasswordPolicyEvaluation,
-} from './mockUsers';
+} from './authUtils';

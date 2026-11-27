@@ -46,27 +46,34 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
       clearTimeout(eventTimer);
     };
 
-    const restore = async (attempt = 0) => {
+    const restore = async (attempt = 0, options?: { background?: boolean }) => {
       if (running) return;
       clearTimeout(retryTimer);
       const request = ++generation;
       running = true;
-      setIsLoading(true);
-      setRecoveryStatus('checking');
+      const isBackground = Boolean(options?.background && verifiedToken.current);
+      if (!isBackground) {
+        setIsLoading(true);
+        setRecoveryStatus('checking');
+      }
       if (!navigator.onLine && !service.isMockMode) {
         running = false;
-        setRecoveryStatus('unavailable');
+        if (!isBackground) {
+          setRecoveryStatus('unavailable');
+        }
         return;
       }
-      const slowTimer = setTimeout(() => {
-        if (request === generation) setRecoveryStatus('slow');
-      }, 3000);
+      const slowTimer = !isBackground
+        ? setTimeout(() => {
+            if (request === generation) setRecoveryStatus('slow');
+          }, 2500)
+        : undefined;
       let deadline: ReturnType<typeof setTimeout> | undefined;
       try {
         const next = await Promise.race([
           service.getSession(),
           new Promise<never>((_, reject) => {
-            deadline = setTimeout(() => reject(new Error('Session verification timed out')), 10_000);
+            deadline = setTimeout(() => reject(new Error('Session verification timed out')), 6_000);
           }),
         ]);
         if (request !== generation) return;
@@ -76,10 +83,21 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
         setIsLoading(false);
       } catch {
         if (request !== generation) return;
-        setSession(null);
-        setRecoveryStatus('unavailable');
+        if (!isBackground) {
+          setSession(null);
+          setRecoveryStatus('unavailable');
+        }
         if (navigator.onLine && attempt < retryDelays.length) {
-          retryTimer = setTimeout(() => void restore(attempt + 1), retryDelays[attempt]);
+          retryTimer = setTimeout(
+            () => void restore(attempt + 1, { background: isBackground }),
+            retryDelays[attempt]
+          );
+        } else if (isBackground) {
+          // Background refresh exhausted retries: fail closed until user reconnects.
+          verifiedToken.current = undefined;
+          setSession(null);
+          setIsLoading(true);
+          setRecoveryStatus('unavailable');
         }
       } finally {
         clearTimeout(slowTimer);
@@ -87,7 +105,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
         if (request === generation) running = false;
       }
     };
-    const retry = () => void restore();
+    const retry = () => void restore(0);
+    const backgroundRefresh = () => void restore(0, { background: true });
     const offline = () => {
       if (service.isMockMode) return;
       invalidate();
@@ -100,11 +119,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
       if (token) {
         if (token === verifiedToken.current || token === eventToken) return;
         // Leave the Supabase Auth callback before calling any SDK methods.
+        const hasVerifiedSession = Boolean(verifiedToken.current);
         invalidate();
-        setSession(null);
-        setIsLoading(true);
         eventToken = token;
-        eventTimer = setTimeout(retry, 0);
+        if (hasVerifiedSession) {
+          eventTimer = setTimeout(backgroundRefresh, 0);
+        } else {
+          setSession(null);
+          setIsLoading(true);
+          eventTimer = setTimeout(retry, 0);
+        }
       } else {
         invalidate();
         verifiedToken.current = nextSession?.accessToken;
@@ -137,10 +161,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
     lastSyncedIdentityRef.current = identityKey;
     if (session?.user.role) {
       setActiveRole(session.user.role);
+    } else if (!service.isMockMode) {
+      setActiveRole('VIEWER');
     } else {
       resetRole();
     }
-  }, [isLoading, session, setActiveRole, resetRole]);
+  }, [isLoading, session, setActiveRole, resetRole, service.isMockMode]);
 
   const signIn = useCallback(
     async (credentials: SignInCredentials): Promise<AuthError | null> => {
@@ -208,6 +234,31 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
     verifiedToken.current = nextSession?.accessToken;
     setSession(nextSession);
   }, [service]);
+
+  const isCompanyMember = Boolean(session?.user.company);
+  useEffect(() => {
+    if (service.isMockMode || !isCompanyMember) return;
+    let lastCheckedAt = 0;
+    const checkAccess = (force = false) => {
+      if (document.hidden || !navigator.onLine) return;
+      const now = Date.now();
+      if (!force && now - lastCheckedAt < 15_000) return;
+      lastCheckedAt = now;
+      void refreshSession().catch(() => {});
+    };
+    const onFocus = () => checkAccess(false);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') checkAccess(false);
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    const timer = window.setInterval(() => checkAccess(true), 60_000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.clearInterval(timer);
+    };
+  }, [isCompanyMember, refreshSession, service.isMockMode]);
 
   const hasRole = useCallback(
     (roles: RoleCode | readonly RoleCode[]): boolean => {

@@ -19,7 +19,8 @@ import type {
   SignUpResult,
 } from './types';
 
-export const AUTH_SESSION_STORAGE_KEY = 'sim_session';
+import { AUTH_SESSION_STORAGE_KEY } from './authUtils';
+export { AUTH_SESSION_STORAGE_KEY };
 export const AUTH_USERS_STORAGE_KEY = 'sim_users';
 
 const SESSION_DURATION_MS = 1000 * 60 * 60 * 24 * 7; // 7 days

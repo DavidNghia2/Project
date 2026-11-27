@@ -6,6 +6,9 @@ export interface AuthCompany {
   id: string;
   name: string;
   slug: string;
+  country?: string;
+  timezone?: string;
+  currency?: string;
 }
 
 export interface AuthUser {
@@ -53,6 +56,7 @@ export interface SignUpCredentials {
   email: string;
   password: string;
   confirmPassword?: string;
+  emailRedirectTo?: string;
 }
 
 export type SignInResult =

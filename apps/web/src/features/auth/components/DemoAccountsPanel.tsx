@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, KeyRound, ShieldCheck } from 'lucide-react';
-import { DEMO_ACCOUNTS, type DemoAccountSummary } from '../../../lib/auth';
+import { DEMO_ACCOUNTS, type DemoAccountSummary } from '../../../lib/auth/mockUsers';
 import { ROLE_META } from '../../users-rbac/rbacMatrix';
 import { Badge } from '../../../design-system';
 import { useTranslation } from '../../../i18n';

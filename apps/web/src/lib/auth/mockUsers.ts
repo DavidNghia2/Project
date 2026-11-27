@@ -70,7 +70,7 @@ const DEMO_ACCOUNT_SEEDS: ReadonlyArray<{
   },
 ];
 
-export const SEEDED_MOCK_USERS: readonly StoredMockUserRecord[] = DEMO_ACCOUNT_SEEDS.map((seed) => ({
+export const SEEDED_MOCK_USERS: readonly StoredMockUserRecord[] = /*#__PURE__*/ DEMO_ACCOUNT_SEEDS.map((seed) => ({
   id: seed.id,
   email: seed.email,
   fullName: seed.fullName,
@@ -81,7 +81,7 @@ export const SEEDED_MOCK_USERS: readonly StoredMockUserRecord[] = DEMO_ACCOUNT_S
   createdAt: '2026-01-01T00:00:00Z',
 }));
 
-export const DEMO_ACCOUNTS: readonly DemoAccountSummary[] = DEMO_ACCOUNT_SEEDS.map((seed) => ({
+export const DEMO_ACCOUNTS: readonly DemoAccountSummary[] = /*#__PURE__*/ DEMO_ACCOUNT_SEEDS.map((seed) => ({
   id: seed.id,
   email: seed.email,
   fullName: seed.fullName,
@@ -89,42 +89,13 @@ export const DEMO_ACCOUNTS: readonly DemoAccountSummary[] = DEMO_ACCOUNT_SEEDS.m
   passwordHint: DEMO_SHARED_PASSWORD,
 }));
 
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
-
-export function isValidEmailFormat(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
-}
-
-export interface PasswordPolicyEvaluation {
-  hasMinLength: boolean;
-  hasUppercase: boolean;
-  hasNumber: boolean;
-  isValid: boolean;
-  passedCount: number;
-}
-
-export function evaluatePasswordPolicy(password: string): PasswordPolicyEvaluation {
-  const hasMinLength = password.length >= 8;
-  const hasUppercase = /[A-Z]/.test(password);
-  const hasNumber = /\d/.test(password);
-  const passedCount = Number(hasMinLength) + Number(hasUppercase) + Number(hasNumber);
-  return {
-    hasMinLength,
-    hasUppercase,
-    hasNumber,
-    isValid: hasMinLength && hasUppercase && hasNumber,
-    passedCount,
-  };
-}
-
-export function computeAvatarInitials(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'US';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
+export {
+  normalizeEmail,
+  isValidEmailFormat,
+  evaluatePasswordPolicy,
+  computeAvatarInitials,
+  type PasswordPolicyEvaluation,
+} from './authUtils';
 
 export function toPublicAuthUser(record: StoredMockUserRecord): AuthUser {
   return {

@@ -4,8 +4,9 @@ import { useAuth } from './useAuth';
 
 export const MemberRoute: React.FC = () => {
   const { user } = useAuth();
+  const isAccessReady = !user?.accessStatus || user.accessStatus === 'ready';
 
-  if (!user?.company || !user.role) {
+  if (!user?.company || !user.role || !isAccessReady) {
     return <Navigate to="/account" replace />;
   }
 

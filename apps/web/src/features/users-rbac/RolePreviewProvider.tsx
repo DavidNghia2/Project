@@ -10,7 +10,7 @@ export interface RolePreviewProviderProps {
 
 export const RolePreviewProvider: React.FC<RolePreviewProviderProps> = ({
   children,
-  initialRole = 'ADMIN',
+  initialRole = 'VIEWER',
 }) => {
   const [activeRole, setActiveRole] = useState<RoleCode>(initialRole);
 

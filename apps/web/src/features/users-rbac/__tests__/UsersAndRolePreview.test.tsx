@@ -18,7 +18,7 @@ import {
 function renderAppWithRolePreview(initialRoute = '/users') {
   return render(
     <I18nProvider>
-      <RolePreviewProvider>
+      <RolePreviewProvider initialRole="ADMIN">
         <MemoryRouter initialEntries={[initialRoute]}>
           <Routes>
             <Route element={<AppLayout />}>

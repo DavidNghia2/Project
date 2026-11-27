@@ -5,7 +5,7 @@ import { Check, Eye, EyeOff, Lock, Mail, User, UserPlus } from 'lucide-react';
 import { useAuth } from './useAuth';
 import { validateRegisterFields, type RegisterFormErrors } from './validators';
 import { AuthLayoutShell } from './components/AuthLayoutShell';
-import { Alert, Button, Input } from '../../design-system';
+import { Alert, Button, Input, StaggerGroup, StaggerItem } from '../../design-system';
 import { evaluatePasswordPolicy } from '../../lib/auth';
 import { useTranslation } from '../../i18n';
 
@@ -63,11 +63,16 @@ export const RegisterPage: React.FC = () => {
 
     setSubmitting(true);
     try {
+      const emailRedirectTo =
+        invitation && typeof window !== 'undefined'
+          ? new URL(invitation, window.location.origin).toString()
+          : undefined;
       const { user, session, error } = await signUp({
         fullName,
         email,
         password,
         confirmPassword,
+        emailRedirectTo,
       });
 
       if (error || !user) {
@@ -108,11 +113,12 @@ export const RegisterPage: React.FC = () => {
 
   return (
     <AuthLayoutShell>
-      <section className="bg-white border border-slate-200/90 rounded-2xl shadow-[0_16px_44px_-16px_rgba(15,23,42,0.1)] p-6 sm:p-7 space-y-5">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl font-bold text-[#0F172A] tracking-tight">
-            {t('auth.registerTitle')}
-          </h1>
+      <StaggerGroup preset="sections" className="space-y-4">
+        <StaggerItem as="section" className="bg-white border border-slate-200/90 rounded-2xl shadow-[0_16px_44px_-16px_rgba(15,23,42,0.1)] p-6 sm:p-7 space-y-5">
+          <div className="space-y-1">
+            <h1 className="font-display text-2xl font-bold text-[#0F172A] tracking-tight">
+              {t('auth.registerTitle')}
+            </h1>
           <p className="text-sm text-[#475569] leading-relaxed">
             {t('auth.registerSubtitle')}
           </p>
@@ -305,7 +311,8 @@ export const RegisterPage: React.FC = () => {
             {t('auth.signInHere')}
           </Link>
         </div>
-      </section>
+        </StaggerItem>
+      </StaggerGroup>
     </AuthLayoutShell>
   );
 };

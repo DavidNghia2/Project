@@ -40,7 +40,7 @@ function setup(getSession: IAuthService['getSession']) {
       </MemoryRouter>
     </AuthProvider></RolePreviewProvider></I18nProvider>
   );
-  return (next: AuthSession | null) => listener?.(next);
+  return (next: AuthSession | null, token?: string) => listener?.(next, token);
 }
 
 it('keeps inventory hidden on a network error and resumes on reconnect', async () => {
@@ -194,4 +194,33 @@ it('shows dashboard skeleton on GuestRoute when a stored session hint exists (e.
   const loadingEl = screen.getByTestId('auth-loading');
   expect(loadingEl).toHaveAttribute('data-variant', 'dashboard');
   expect(screen.queryByText('Landing Screen')).not.toBeInTheDocument();
+});
+
+it('verifies refreshed tokens in the background without flashing recovery UI while already verified', async () => {
+  let resolveRefresh!: (value: AuthSession | null) => void;
+  const refreshedSession: AuthSession = { ...session, accessToken: 'refreshed-token' };
+  const restore = vi
+    .fn<IAuthService['getSession']>()
+    .mockResolvedValueOnce(session)
+    .mockImplementationOnce(() => new Promise((done) => { resolveRefresh = done; }));
+
+  const notify = setup(restore);
+  expect(await screen.findByText('Private inventory')).toBeInTheDocument();
+
+  // Trigger a Supabase TOKEN_REFRESHED callback while user is actively viewing Private inventory
+  act(() => {
+    notify(null, 'refreshed-token');
+  });
+
+  // UI stays stable — no full-screen auth-loading flash during background re-verification
+  expect(screen.getByText('Private inventory')).toBeInTheDocument();
+  expect(screen.queryByTestId('auth-loading')).not.toBeInTheDocument();
+
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 10));
+    resolveRefresh(refreshedSession);
+  });
+
+  expect(screen.getByText('Private inventory')).toBeInTheDocument();
+  expect(restore).toHaveBeenCalledTimes(2);
 });

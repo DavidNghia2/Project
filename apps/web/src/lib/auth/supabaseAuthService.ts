@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
-import { computeAvatarInitials } from './mockUsers';
+import { computeAvatarInitials } from './authUtils';
 import type {
   AuthError,
   AuthSession,
@@ -57,7 +57,7 @@ function toAuthSession(session: Session): Promise<AuthSession> {
 
 async function verifyAccess(session: Session): Promise<AuthSession> {
   const { data, error } = await supabase.rpc('get_my_access_context')
-    .abortSignal(AbortSignal.timeout(10_000));
+    .abortSignal(AbortSignal.timeout(6_000));
   if (error) throw error;
   if (!data) throw new Error('Missing access context.');
 
@@ -83,6 +83,23 @@ async function verifyAccess(session: Session): Promise<AuthSession> {
   };
 }
 
+export function sanitizeEmailRedirect(url?: string): string | undefined {
+  if (!url || typeof window === 'undefined') return undefined;
+  try {
+    const parsed = new URL(url, window.location.origin);
+    if (
+      parsed.origin === window.location.origin &&
+      parsed.pathname === '/accept-invitation' &&
+      Boolean(parsed.searchParams.get('token')?.trim())
+    ) {
+      return parsed.toString();
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
 export class SupabaseAuthService implements IAuthService {
   readonly isMockMode = false;
   readonly provider = 'supabase' as const;
@@ -106,10 +123,14 @@ export class SupabaseAuthService implements IAuthService {
   }
 
   async signUp(credentials: SignUpCredentials): Promise<SignUpResult> {
+    const safeRedirect = sanitizeEmailRedirect(credentials.emailRedirectTo);
     const { data, error } = await supabase.auth.signUp({
       email: credentials.email.trim(),
       password: credentials.password,
-      options: { data: { full_name: credentials.fullName.trim() } },
+      options: {
+        data: { full_name: credentials.fullName.trim() },
+        ...(safeRedirect ? { emailRedirectTo: safeRedirect } : {}),
+      },
     });
     if (error || !data.user) {
       return { user: null, session: null, error: mapSupabaseError(error?.message ?? 'Unable to register.') };
