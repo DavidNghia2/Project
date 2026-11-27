@@ -62,5 +62,18 @@
   "filterRoleAll": "所有角色",
   "filterStatusAll": "所有状态",
   "resetFilters": "重置",
-  "noMembersFound": "未找到符合条件的成员"
+  "noMembersFound": "未找到符合条件的成员",
+  "copyLink": "复制",
+  "copiedLink": "已复制",
+  "selectedWarehousesCount": "已选择 {count} 个仓库",
+  "noWarehousesWarning": "当前公司尚无启用中的仓库。分配非管理员角色前，请先创建至少一个仓库。",
+  "goToWarehouses": "前往仓库管理",
+  "reactivateSelectWarehouse": "请至少选择一个仓库以恢复该角色的访问权限。",
+  "moreActionsFor": "{email} 的更多操作",
+  "inviteAnother": "继续邀请",
+  "done": "完成",
+  "invalidEmail": "请输入有效的电子邮箱地址。",
+  "alreadyMember": "该邮箱已是贵公司的成员。",
+  "tooManyInvitations": "待处理的邀请过多，请等待现有邀请被接受或过期后再试。",
+  "invitedSummary": "已为 {email} 创建邀请"
 }

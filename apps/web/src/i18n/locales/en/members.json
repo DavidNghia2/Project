@@ -62,5 +62,18 @@
   "filterRoleAll": "All roles",
   "filterStatusAll": "All statuses",
   "resetFilters": "Reset",
-  "noMembersFound": "No members match the filters"
+  "noMembersFound": "No members match the filters",
+  "copyLink": "Copy",
+  "copiedLink": "Copied",
+  "selectedWarehousesCount": "{count} warehouses selected",
+  "noWarehousesWarning": "Your company has no active warehouses yet. Create at least one warehouse before assigning non-Admin roles.",
+  "goToWarehouses": "Go to Warehouses",
+  "reactivateSelectWarehouse": "Select at least one warehouse to restore access for this role.",
+  "moreActionsFor": "More actions for {email}",
+  "inviteAnother": "Invite another",
+  "done": "Done",
+  "invalidEmail": "Please enter a valid email address.",
+  "alreadyMember": "This email already belongs to a member of your company.",
+  "tooManyInvitations": "Too many pending invitations are open. Wait for existing invitations to be accepted or expire.",
+  "invitedSummary": "Invitation ready for {email}"
 }

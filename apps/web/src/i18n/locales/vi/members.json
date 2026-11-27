@@ -62,5 +62,18 @@
   "filterRoleAll": "Tất cả vai trò",
   "filterStatusAll": "Tất cả trạng thái",
   "resetFilters": "Đặt lại",
-  "noMembersFound": "Không tìm thấy thành viên nào phù hợp"
+  "noMembersFound": "Không tìm thấy thành viên nào phù hợp",
+  "copyLink": "Sao chép",
+  "copiedLink": "Đã chép",
+  "selectedWarehousesCount": "{count} kho đã chọn",
+  "noWarehousesWarning": "Công ty hiện chưa có kho hoạt động nào. Hãy tạo ít nhất một kho trước khi mời hoặc gán vai trò ngoài Admin.",
+  "goToWarehouses": "Đi tới quản lý Kho",
+  "reactivateSelectWarehouse": "Chọn ít nhất một kho để khôi phục quyền truy cập cho vai trò này.",
+  "moreActionsFor": "Thao tác khác cho {email}",
+  "inviteAnother": "Mời thêm",
+  "done": "Xong",
+  "invalidEmail": "Vui lòng nhập địa chỉ email hợp lệ.",
+  "alreadyMember": "Email này đã là thành viên trong công ty của bạn.",
+  "tooManyInvitations": "Công ty đang có quá nhiều lời mời chưa sử dụng. Hãy chờ các lời mời hiện tại được chấp nhận hoặc hết hạn.",
+  "invitedSummary": "Đã tạo lời mời cho {email}"
 }

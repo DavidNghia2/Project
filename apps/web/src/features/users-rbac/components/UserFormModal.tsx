@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Shield, Warehouse as WarehouseIcon } from 'lucide-react';
-import { Alert, Button, Checkbox, Input, Modal, Select } from '../../../design-system';
+import { Alert, Button, Checkbox, Input, Modal, Select, StaggerGroup, StaggerItem } from '../../../design-system';
 import { useTranslation } from '../../../i18n';
 import { translateDomainLabel } from '../../../i18n/domainTranslate';
 import { AVAILABLE_WAREHOUSE_OPTIONS } from '../mockUsers';
@@ -110,10 +110,13 @@ const UserFormContent: React.FC<UserFormContentProps> = ({
   const roleMeta = ROLE_META[formData.role];
 
   return (
-    <form id="user-form" onSubmit={handleFormSubmit} className="space-y-4">
-      <Alert variant="info" message={t('usersRbac.form.mockAlert')} />
+    <form id="user-form" onSubmit={handleFormSubmit}>
+      <StaggerGroup preset="form" isolate className="space-y-4">
+        <StaggerItem index={0}>
+          <Alert variant="info" message={t('usersRbac.form.mockAlert')} />
+        </StaggerItem>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <StaggerItem index={1} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input
           id="user-input-fullname"
           label={t('usersRbac.form.fullNameLabel')}
@@ -142,9 +145,9 @@ const UserFormContent: React.FC<UserFormContentProps> = ({
           error={errors.email}
           size="sm"
         />
-      </div>
+        </StaggerItem>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <StaggerItem index={2} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input
           id="user-input-department"
           label={t('usersRbac.form.departmentLabel')}
@@ -179,10 +182,10 @@ const UserFormContent: React.FC<UserFormContentProps> = ({
             },
           ]}
         />
-      </div>
+        </StaggerItem>
 
-      {/* Role Assignment */}
-      <div className="p-3.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] space-y-2.5">
+        {/* Role Assignment */}
+        <StaggerItem index={3} className="p-3.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] space-y-2.5">
         <div className="flex items-center gap-2 text-xs font-semibold text-[#0F172A]">
           <Shield className="w-4 h-4 text-[#2563EB]" />
           <span>{t('usersRbac.form.roleSectionTitle')}</span>
@@ -202,10 +205,11 @@ const UserFormContent: React.FC<UserFormContentProps> = ({
         />
 
         <p className="text-xs text-[#475569]">{t(roleMeta.scopeNoteKey)}</p>
-      </div>
+        </StaggerItem>
 
-      {/* Warehouse Scope Assignment */}
-      <div className="p-3.5 rounded-lg border border-[#E2E8F0] bg-white space-y-2.5">
+        {/* Warehouse Scope Assignment & Actions */}
+        <StaggerItem index={4} className="space-y-4">
+          <div className="p-3.5 rounded-lg border border-[#E2E8F0] bg-white space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#0F172A]">
             <WarehouseIcon className="w-4 h-4 text-[#0284C7]" />
@@ -267,14 +271,16 @@ const UserFormContent: React.FC<UserFormContentProps> = ({
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E2E8F0]">
-        <Button type="button" variant="secondary" size="sm" onClick={onClose}>
-          {t('usersRbac.form.cancel')}
-        </Button>
-        <Button id="btn-submit-user-form" type="submit" variant="primary" size="sm">
-          {mode === 'create' ? t('usersRbac.form.submitCreate') : t('usersRbac.form.submitEdit')}
-        </Button>
-      </div>
+          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E2E8F0]">
+            <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+              {t('usersRbac.form.cancel')}
+            </Button>
+            <Button id="btn-submit-user-form" type="submit" variant="primary" size="sm">
+              {mode === 'create' ? t('usersRbac.form.submitCreate') : t('usersRbac.form.submitEdit')}
+            </Button>
+          </div>
+        </StaggerItem>
+      </StaggerGroup>
     </form>
   );
 };
