@@ -23,12 +23,13 @@ import usersRbac from './locales/en/usersRbac.json';
 import auth from './locales/en/auth.json';
 import landing from './locales/en/landing.json';
 import onboarding from './locales/en/onboarding.json';
+import companyOperations from './locales/en/companyOperations.json';
 import members from './locales/en/members.json';
 import { loadLocale } from './loadLocale';
 import { SUPPORTED_LANGUAGES, type Language } from './languages';
 
 export type { Language } from './languages';
-export const english = { common, status, table, validation, emptyState, alert, nav, topbar, notFound, pages, demo, layout, domain, dashboard, alerts, stocktaking, settings, products, masterData, stockOps, reports, usersRbac, auth, landing, onboarding, members } as const;
+export const english = { common, status, table, validation, emptyState, alert, nav, topbar, notFound, pages, demo, layout, domain, dashboard, alerts, stocktaking, settings, products, masterData, stockOps, reports, usersRbac, auth, landing, onboarding, members, companyOperations } as const;
 export const translations = Object.fromEntries(
   SUPPORTED_LANGUAGES.map(({ code }) => [code, code === 'en' ? english : loadLocale(code)])
 ) as Record<Language, typeof english>;

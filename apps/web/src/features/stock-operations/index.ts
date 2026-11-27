@@ -2,6 +2,7 @@ export * from './types';
 export * from './mockData';
 export * from './workflow';
 export * from './useStockOrders';
+export * from './useOrderDetailParam';
 export * from './components/OrderStatusBadge';
 export * from './components/OrderHistoryTimeline';
 export * from './components/OrderFiltersBar';

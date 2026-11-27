@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { m, useReducedMotion } from 'motion/react';
+import { m } from 'motion/react';
 import { Download } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
-import { Alert, Button, Card, MOTION_DURATION, MOTION_EASE, useToast } from '../design-system';
+import { Alert, Button, Card, MOTION_DURATION, MOTION_EASE, StaggerGroup, StaggerItem, useSafeReducedMotion, useToast } from '../design-system';
 import { useTranslation } from '../i18n';
 import {
   REPORT_DEFAULT_END_DATE,
@@ -38,11 +38,12 @@ const REPORT_ORDER: ReadonlyArray<ReportType> = [
 export const ReportsPage: React.FC = () => {
   const { t, language } = useTranslation();
   const toast = useToast();
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useSafeReducedMotion();
   const { activeRole, capabilities } = useRolePreview();
   const [filters, setFilters] = useState<ReportFilterState>(INITIAL_FILTERS);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [tabDirection, setTabDirection] = useState<number>(1);
+  const [hasSwitchedTab, setHasSwitchedTab] = useState(false);
 
   const dateValidation = useMemo(
     () => validateDateRange(filters.startDate, filters.endDate, language),
@@ -55,6 +56,7 @@ export const ReportsPage: React.FC = () => {
     const prevIdx = REPORT_ORDER.indexOf(filters.reportType);
     const nextIdx = REPORT_ORDER.indexOf(reportType);
     setTabDirection(nextIdx >= prevIdx ? 1 : -1);
+    setHasSwitchedTab(true);
     setExportNotice(null);
     setFilters((prev) => ({ ...prev, reportType }));
   };
@@ -110,42 +112,55 @@ export const ReportsPage: React.FC = () => {
         />
       )}
 
-      <Card padding="md">
-        <ReportFiltersBar
-          filters={filters}
-          dateValidation={dateValidation}
-          onReportTypeChange={handleReportTypeChange}
-          onStartDateChange={(startDate) => setFilters((prev) => ({ ...prev, startDate }))}
-          onEndDateChange={(endDate) => setFilters((prev) => ({ ...prev, endDate }))}
-          onWarehouseChange={(warehouseCode) =>
-            setFilters((prev) => ({ ...prev, warehouseCode }))
-          }
-          onCategoryChange={(category) => setFilters((prev) => ({ ...prev, category }))}
-          onApplyPreset={(startDate, endDate) =>
-            setFilters((prev) => ({ ...prev, startDate, endDate }))
-          }
-          onReset={handleResetFilters}
-        />
-      </Card>
+      <StaggerGroup preset="sections" className="space-y-6">
+        <StaggerItem index={0}>
+          <Card padding="md">
+            <ReportFiltersBar
+              filters={filters}
+              dateValidation={dateValidation}
+              onReportTypeChange={handleReportTypeChange}
+              onStartDateChange={(startDate) => setFilters((prev) => ({ ...prev, startDate }))}
+              onEndDateChange={(endDate) => setFilters((prev) => ({ ...prev, endDate }))}
+              onWarehouseChange={(warehouseCode) =>
+                setFilters((prev) => ({ ...prev, warehouseCode }))
+              }
+              onCategoryChange={(category) => setFilters((prev) => ({ ...prev, category }))}
+              onApplyPreset={(startDate, endDate) =>
+                setFilters((prev) => ({ ...prev, startDate, endDate }))
+              }
+              onReset={handleResetFilters}
+            />
+          </Card>
+        </StaggerItem>
 
-      <m.div
-        key={filters.reportType}
-        initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0.75, x: tabDirection * 10 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.out }}
-        className="space-y-6"
-      >
-        <ReportSummaryStrip report={report} validDateRange={dateValidation.valid} />
+        <StaggerItem index={1}>
+          <m.div
+            key={filters.reportType}
+            initial={
+              hasSwitchedTab && !shouldReduceMotion
+                ? { opacity: 0.75, x: tabDirection * 10 }
+                : false
+            }
+            animate={{ opacity: 1, x: 0 }}
+            transition={{
+              duration: hasSwitchedTab && !shouldReduceMotion ? MOTION_DURATION.fast : 0,
+              ease: MOTION_EASE.out,
+            }}
+            className="space-y-6"
+          >
+            <ReportSummaryStrip report={report} validDateRange={dateValidation.valid} />
 
-        <ReportChartsPanel report={report} validDateRange={dateValidation.valid} />
+            <ReportChartsPanel report={report} validDateRange={dateValidation.valid} />
 
-        <ReportDataTable
-          report={report}
-          validDateRange={dateValidation.valid}
-          onResetFilters={handleResetFilters}
-          onExportCsv={handleExportCsv}
-        />
-      </m.div>
+            <ReportDataTable
+              report={report}
+              validDateRange={dateValidation.valid}
+              onResetFilters={handleResetFilters}
+              onExportCsv={handleExportCsv}
+            />
+          </m.div>
+        </StaggerItem>
+      </StaggerGroup>
     </div>
   );
 };

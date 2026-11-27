@@ -1,0 +1,17 @@
+{
+  "group": "内部仓库组",
+  "country": "国家或地区",
+  "zone": "时区",
+  "currency": "报表币种",
+  "city": "城市",
+  "postal": "邮政编码",
+  "region": "省、州或行政区",
+  "choose": "请选择",
+  "invalid": "请选择有效的国家或地区和时区。",
+  "remove": "永久移出公司",
+  "warning": "将 {name}（{email}）从 {company} 移出后，其访问权限和 {count} 项仓库分配将被撤销。账户和交易历史仍会保留。再次加入需接受新邀请。",
+  "confirmEmail": "重新输入成员的电子邮箱",
+  "removed": "成员已移出公司。",
+  "forbidden": "您无权移除此成员。",
+  "changed": "成员资格已变更。请刷新列表后重试。"
+}

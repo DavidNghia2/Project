@@ -518,12 +518,22 @@ export type Database = {
           warehouse_ids: string[]
         }[]
       }
+      list_company_members_with_membership: {
+        Args: never
+        Returns: (Database["public"]["Functions"]["list_company_members"]["Returns"][number] & {
+          membership_id: string
+        })[]
+      }
       onboard_company: {
         Args: {
           company_name: string
           company_slug: string
           industry_code?: string
         }
+        Returns: string
+      }
+      onboard_company_international: {
+        Args: { company_name: string; company_slug: string; industry_code: string; country: string; timezone_name: string; currency: string }
         Returns: string
       }
       transfer_company_ownership: {

@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   INITIAL_WAREHOUSES,
   INITIAL_CATEGORIES,
@@ -9,13 +10,20 @@ import {
   getSupplierReferences,
 } from './mockData';
 import { useHookLanguage } from '../../i18n/useTranslation';
+import { useAuth } from '../auth/useAuth';
 import {
   validateWarehouse,
   validateCategory,
   validateUnit,
   validateSupplier,
 } from './validators';
-import { useMasterData } from './useMasterData';
+import { useMasterData, type CrudResult, type DeleteResult } from './useMasterData';
+import {
+  createCompanyWarehouse,
+  deleteCompanyWarehouse,
+  fetchCompanyWarehouses,
+  updateCompanyWarehouse,
+} from './warehouseRepository';
 import type {
   Warehouse,
   WarehouseFormData,
@@ -32,10 +40,11 @@ const matchWarehouseSearch = (w: Warehouse, q: string) =>
   w.code.toLowerCase().includes(q) ||
   w.name.toLowerCase().includes(q) ||
   w.manager.toLowerCase().includes(q) ||
+  [w.country, w.city, w.region, w.groupName].some((value) => value?.toLowerCase().includes(q)) ||
   w.address.toLowerCase().includes(q);
 
 const matchWarehouseSecondary = (w: Warehouse, filter: string) =>
-  w.region === filter || w.type === filter;
+  w.region === filter || w.type === filter || filter === `country:${w.country}` || filter === `group:${w.groupName}`;
 
 const createWarehouseRecord = (f: WarehouseFormData, id: string, now: string): Warehouse => ({
   id,
@@ -80,6 +89,199 @@ export function useWarehouses(initialItems: Warehouse[] = INITIAL_WAREHOUSES) {
     matchesSecondaryFilter: matchWarehouseSecondary,
     getReferences: (w) => getWarehouseReferences(w.code, undefined, language),
   });
+}
+
+export interface AsyncCrudResult<TItem> extends CrudResult<TItem> {
+  serverError?: string;
+}
+
+export interface AsyncDeleteResult extends DeleteResult {
+  serverError?: string;
+}
+
+/**
+ * Warehouse hook aware of Auth mode:
+ * - In Mock mode (tests/offline demo): uses in-memory `useWarehouses()`.
+ * - In Supabase mode: persists CRUD against `public.warehouses` via audited tenant-scoped RPCs.
+ */
+export function useCompanyWarehouses() {
+  const { isMockMode } = useAuth();
+  const language = useHookLanguage('vi');
+  const mockStore = useWarehouses();
+
+  const [remoteItems, setRemoteItems] = useState<Warehouse[]>([]);
+  const [isLoading, setIsLoading] = useState(!isMockMode);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [remoteSearch, setRemoteSearch] = useState('');
+  const [remoteStatusFilter, setRemoteStatusFilter] = useState<string>('ALL');
+  const [remoteSecondaryFilter, setRemoteSecondaryFilter] = useState<string>('ALL');
+
+  const reload = useCallback(async () => {
+    if (isMockMode) return;
+    setIsLoading(true);
+    setLoadError(null);
+    const { warehouses, error } = await fetchCompanyWarehouses();
+    if (error) {
+      setLoadError(error);
+    } else {
+      setRemoteItems(warehouses);
+    }
+    setIsLoading(false);
+  }, [isMockMode]);
+
+  useEffect(() => {
+    if (isMockMode) return;
+    let cancelled = false;
+    void fetchCompanyWarehouses().then(({ warehouses, error }) => {
+      if (cancelled) return;
+      if (error) {
+        setLoadError(error);
+      } else {
+        setRemoteItems(warehouses);
+        setLoadError(null);
+      }
+      setIsLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isMockMode]);
+
+  const remoteFilteredItems = useMemo(() => {
+    const query = remoteSearch.trim().toLowerCase();
+    return remoteItems.filter((item) => {
+      if (query && !matchWarehouseSearch(item, query)) return false;
+      if (remoteStatusFilter !== 'ALL' && item.status !== remoteStatusFilter) return false;
+      if (remoteSecondaryFilter !== 'ALL' && !matchWarehouseSecondary(item, remoteSecondaryFilter)) {
+        return false;
+      }
+      return true;
+    });
+  }, [remoteItems, remoteSearch, remoteStatusFilter, remoteSecondaryFilter]);
+
+  const addRemoteItem = useCallback(
+    async (form: WarehouseFormData): Promise<AsyncCrudResult<Warehouse>> => {
+      const errors = validateWarehouse(form, remoteItems, undefined, language);
+      if (Object.keys(errors).length > 0) {
+        return { success: false, errors };
+      }
+
+      const result = await createCompanyWarehouse(form);
+      if (!result.warehouse) {
+        if (result.errorCode === '23505') {
+          return {
+            success: false,
+            errors: {
+              code:
+                validateWarehouse(
+                  form,
+                  [...remoteItems, { ...createWarehouseRecord(form, 'dup', ''), code: form.code.trim().toUpperCase() }],
+                  undefined,
+                  language
+                ).code ?? result.errorMessage,
+            },
+          };
+        }
+        return { success: false, serverError: result.errorMessage };
+      }
+
+      setRemoteItems((prev) =>
+        [...prev, result.warehouse!].sort((a, b) => a.code.localeCompare(b.code))
+      );
+      return { success: true, item: result.warehouse };
+    },
+    [remoteItems, language]
+  );
+
+  const updateRemoteItem = useCallback(
+    async (id: string, form: WarehouseFormData): Promise<AsyncCrudResult<Warehouse>> => {
+      const errors = validateWarehouse(form, remoteItems, id, language);
+      if (Object.keys(errors).length > 0) {
+        return { success: false, errors };
+      }
+
+      const result = await updateCompanyWarehouse(id, form);
+      if (!result.warehouse) {
+        if (result.errorCode === '23505') {
+          return {
+            success: false,
+            errors: { code: result.errorMessage ?? 'Duplicate warehouse code' },
+          };
+        }
+        return { success: false, serverError: result.errorMessage };
+      }
+
+      setRemoteItems((prev) =>
+        prev
+          .map((item) => (item.id === id ? result.warehouse! : item))
+          .sort((a, b) => a.code.localeCompare(b.code))
+      );
+      return { success: true, item: result.warehouse };
+    },
+    [remoteItems, language]
+  );
+
+  const deleteRemoteItem = useCallback(
+    async (id: string, forceConfirm = false): Promise<AsyncDeleteResult> => {
+      const result = await deleteCompanyWarehouse(id, forceConfirm);
+      if (!result.ok) {
+        return {
+          success: false,
+          blockedByReferences: result.errorCode === '23503',
+          serverError: result.errorMessage,
+        };
+      }
+      setRemoteItems((prev) => prev.filter((item) => item.id !== id));
+      return { success: true };
+    },
+    []
+  );
+
+  const resetRemoteFilters = useCallback(() => {
+    setRemoteSearch('');
+    setRemoteStatusFilter('ALL');
+    setRemoteSecondaryFilter('ALL');
+  }, []);
+
+  if (isMockMode) {
+    return {
+      ...mockStore,
+      addItem: async (form: WarehouseFormData): Promise<AsyncCrudResult<Warehouse>> =>
+        mockStore.addItem(form),
+      updateItem: async (id: string, form: WarehouseFormData): Promise<AsyncCrudResult<Warehouse>> =>
+        mockStore.updateItem(id, form),
+      deleteItem: async (id: string, forceConfirm = false): Promise<AsyncDeleteResult> =>
+        mockStore.deleteItem(id, forceConfirm),
+      isLoading: false,
+      loadError: null as string | null,
+      reload,
+      isRemoteMode: false,
+    };
+  }
+
+  return {
+    items: remoteItems,
+    filteredItems: remoteFilteredItems,
+    search: remoteSearch,
+    setSearch: setRemoteSearch,
+    statusFilter: remoteStatusFilter,
+    setStatusFilter: setRemoteStatusFilter,
+    secondaryFilter: remoteSecondaryFilter,
+    setSecondaryFilter: setRemoteSecondaryFilter,
+    isFiltered:
+      remoteSearch.trim() !== '' ||
+      remoteStatusFilter !== 'ALL' ||
+      remoteSecondaryFilter !== 'ALL',
+    resetFilters: resetRemoteFilters,
+    addItem: addRemoteItem,
+    updateItem: updateRemoteItem,
+    deleteItem: deleteRemoteItem,
+    getItemReferences: () => [],
+    isLoading,
+    loadError,
+    reload,
+    isRemoteMode: true,
+  };
 }
 
 /* ---------------- Categories Hook ---------------- */

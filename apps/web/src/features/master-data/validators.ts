@@ -46,7 +46,7 @@ export function validateWarehouse(
     errors.name = translateKey(language, 'masterData.validation.whNameDup', { name });
   }
 
-  if (!form.region.trim()) {
+  if (!form.country && !form.region.trim()) {
     errors.region = translateKey(language, 'masterData.validation.whRegionRequired');
   }
 

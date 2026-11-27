@@ -3,9 +3,9 @@ import { Plus, RotateCcw } from 'lucide-react';
 import { useTranslation } from '../i18n';
 import { translateDomainLabel } from '../i18n/domainTranslate';
 import { PageHeader } from '../components/PageHeader';
-import { Card, Button, Badge, Table, Alert, useToast, type Column } from '../design-system';
+import { Card, Button, Badge, Table, Alert, StaggerGroup, StaggerItem, useToast, type Column } from '../design-system';
 import {
-  useWarehouses,
+  useCompanyWarehouses,
   WAREHOUSE_REGIONS,
   MasterDataToolbar,
   MasterDataDetailModal,
@@ -37,7 +37,20 @@ export const WarehousesPage: React.FC = () => {
     updateItem,
     deleteItem,
     getItemReferences,
-  } = useWarehouses();
+    isLoading,
+    loadError,
+    isRemoteMode,
+    reload,
+  } = useCompanyWarehouses();
+  const countryNames = new Intl.DisplayNames([language], { type: 'region' });
+  const warehouseFilters = isRemoteMode
+    ? [
+        ...Array.from(new Set(items.flatMap((row) => row.country ? [row.country] : []))).sort()
+          .map((country) => ({ value: `country:${country}`, label: countryNames.of(country) ?? country })),
+        ...Array.from(new Set(items.flatMap((row) => row.groupName ? [row.groupName] : []))).sort()
+          .map((group) => ({ value: `group:${group}`, label: `${t('companyOperations.group')} · ${group}` })),
+      ]
+    : WAREHOUSE_REGIONS.map((region) => ({ value: region, label: translateDomainLabel(language, 'regions', region) }));
 
   const [formOpen, setFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
@@ -45,8 +58,10 @@ export const WarehousesPage: React.FC = () => {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<WarehouseEntity | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
+    setActionError(null);
     if (!toast.success(msg)) setToastMessage(msg);
   };
 
@@ -72,9 +87,9 @@ export const WarehousesPage: React.FC = () => {
     setDeleteOpen(true);
   };
 
-  const handleFormSubmit = (data: WarehouseFormData) => {
+  const handleFormSubmit = async (data: WarehouseFormData) => {
     if (formMode === 'create') {
-      const res = addItem(data);
+      const res = await addItem(data);
       if (res.success) {
         showToast(
           t('masterData.warehouses.toastCreated', {
@@ -86,7 +101,7 @@ export const WarehousesPage: React.FC = () => {
       return res;
     }
     if (selectedItem) {
-      const res = updateItem(selectedItem.id, data);
+      const res = await updateItem(selectedItem.id, data);
       if (res.success) {
         showToast(
           t('masterData.warehouses.toastUpdated', { code: data.code.toUpperCase() })
@@ -97,9 +112,9 @@ export const WarehousesPage: React.FC = () => {
     return { success: false };
   };
 
-  const handleConfirmDelete = (forceConfirm: boolean) => {
+  const handleConfirmDelete = async (forceConfirm: boolean) => {
     if (!selectedItem) return;
-    const res = deleteItem(selectedItem.id, forceConfirm);
+    const res = await deleteItem(selectedItem.id, forceConfirm);
     if (res.success) {
       showToast(
         t('masterData.warehouses.toastDeleted', {
@@ -109,6 +124,9 @@ export const WarehousesPage: React.FC = () => {
       );
       setDeleteOpen(false);
       setSelectedItem(null);
+    } else if (res.serverError) {
+      setActionError(res.serverError);
+      setDeleteOpen(false);
     }
   };
 
@@ -142,7 +160,9 @@ export const WarehousesPage: React.FC = () => {
       render: (_val, row) => (
         <div className="space-y-0.5 text-xs">
           <span className="font-medium text-[#0F172A] block">
-            {translateDomainLabel(language, 'regions', row.region)}
+            {isRemoteMode
+              ? [row.city, row.region, row.country ? countryNames.of(row.country) : undefined].filter(Boolean).join(' · ')
+              : translateDomainLabel(language, 'regions', row.region)}
           </span>
           <span className="text-[#475569] block">
             {t(`masterData.warehouses.types.${row.type}`)}
@@ -230,98 +250,123 @@ export const WarehousesPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('pages.warehousesTitle')}
-        description={t('pages.warehousesDesc')}
-        actions={
-          canManageWarehouses ? (
-            <Button
-              id="btn-add-warehouse"
-              variant="primary"
-              size="sm"
-              iconLeft={<Plus className="w-4 h-4" />}
-              onClick={handleOpenCreate}
-            >
-              {t('masterData.warehouses.createBtn')}
-            </Button>
-          ) : undefined
-        }
-      />
+      <StaggerGroup preset="sections" className="space-y-6">
+        <StaggerItem>
+          <PageHeader
+            title={t('pages.warehousesTitle')}
+            description={t('pages.warehousesDesc')}
+            actions={
+              canManageWarehouses ? (
+                <Button
+                  id="btn-add-warehouse"
+                  variant="primary"
+                  size="sm"
+                  iconLeft={<Plus className="w-4 h-4" />}
+                  onClick={handleOpenCreate}
+                >
+                  {t('masterData.warehouses.createBtn')}
+                </Button>
+              ) : undefined
+            }
+          />
+        </StaggerItem>
 
-      {!canManageWarehouses && <RoleScopeNotice role={activeRole} context="catalog" />}
+        {!canManageWarehouses && <RoleScopeNotice role={activeRole} context="catalog" />}
 
-      {toastMessage && (
-        <Alert
-          variant="success"
-          title={t('common.operationSuccess')}
-          message={toastMessage}
-          dismissible
-          onDismiss={() => setToastMessage(null)}
-        />
-      )}
-
-      <Card padding="md" className="space-y-4">
-        <MasterDataToolbar
-          search={search}
-          onSearchChange={setSearch}
-          searchPlaceholder={t('masterData.warehouses.searchPlaceholder')}
-          searchInputId="wh-search-input"
-          statusFilter={statusFilter}
-          onStatusChange={setStatusFilter}
-          secondaryFilter={secondaryFilter}
-          onSecondaryFilterChange={setSecondaryFilter}
-          secondaryLabel={t('masterData.warehouses.filterRegionLabel')}
-          secondaryOptions={[
-            { value: 'ALL', label: t('masterData.warehouses.allRegions') },
-            ...WAREHOUSE_REGIONS.map((r) => ({
-              value: r,
-              label: translateDomainLabel(language, 'regions', r),
-            })),
-          ]}
-          isFiltered={isFiltered}
-          onReset={resetFilters}
-          totalFiltered={filteredItems.length}
-          totalItems={items.length}
-          itemUnitLabel={t('masterData.warehouses.unitLabel')}
-        />
-
-        <Table
-          columns={columns}
-          data={filteredItems}
-          caption={t('masterData.warehouses.tableCaption')}
-          emptyTitle={
-            isFiltered
-              ? t('masterData.warehouses.emptyFilteredTitle')
-              : t('masterData.warehouses.emptyTitle')
-          }
-          emptyDescription={
-            isFiltered
-              ? t('masterData.warehouses.emptyFilteredDesc')
-              : t('masterData.warehouses.emptyDesc')
-          }
-          emptyAction={
-            isFiltered ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={resetFilters}
-                iconLeft={<RotateCcw className="w-3.5 h-3.5" />}
-              >
-                {t('masterData.common.clearFilters')}
+        {loadError && (
+          <Alert
+            variant="error"
+            message={loadError}
+            action={
+              <Button variant="secondary" size="sm" onClick={() => void reload()}>
+                {t('common.retry')}
               </Button>
-            ) : canManageWarehouses ? (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleOpenCreate}
-                iconLeft={<Plus className="w-3.5 h-3.5" />}
-              >
-                {t('masterData.warehouses.createBtn')}
-              </Button>
-            ) : undefined
-          }
-        />
-      </Card>
+            }
+          />
+        )}
+
+        {actionError && (
+          <Alert
+            variant="error"
+            message={actionError}
+            dismissible
+            onDismiss={() => setActionError(null)}
+          />
+        )}
+
+        {toastMessage && (
+          <Alert
+            variant="success"
+            title={t('common.operationSuccess')}
+            message={toastMessage}
+            dismissible
+            onDismiss={() => setToastMessage(null)}
+          />
+        )}
+
+        <StaggerItem>
+          <Card padding="md" className="space-y-4">
+            <MasterDataToolbar
+              search={search}
+              onSearchChange={setSearch}
+              searchPlaceholder={t('masterData.warehouses.searchPlaceholder')}
+              searchInputId="wh-search-input"
+              statusFilter={statusFilter}
+              onStatusChange={setStatusFilter}
+              secondaryFilter={secondaryFilter}
+              onSecondaryFilterChange={setSecondaryFilter}
+              secondaryLabel={t('masterData.warehouses.filterRegionLabel')}
+              secondaryOptions={[
+                { value: 'ALL', label: t('masterData.warehouses.allRegions') },
+                ...warehouseFilters,
+              ]}
+              isFiltered={isFiltered}
+              onReset={resetFilters}
+              totalFiltered={filteredItems.length}
+              totalItems={items.length}
+              itemUnitLabel={t('masterData.warehouses.unitLabel')}
+            />
+
+            <Table
+              columns={columns}
+              data={filteredItems}
+              loading={isLoading}
+              caption={t('masterData.warehouses.tableCaption')}
+              emptyTitle={
+                isFiltered
+                  ? t('masterData.warehouses.emptyFilteredTitle')
+                  : t('masterData.warehouses.emptyTitle')
+              }
+              emptyDescription={
+                isFiltered
+                  ? t('masterData.warehouses.emptyFilteredDesc')
+                  : t('masterData.warehouses.emptyDesc')
+              }
+              emptyAction={
+                isFiltered ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={resetFilters}
+                    iconLeft={<RotateCcw className="w-3.5 h-3.5" />}
+                  >
+                    {t('masterData.common.clearFilters')}
+                  </Button>
+                ) : canManageWarehouses ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={handleOpenCreate}
+                    iconLeft={<Plus className="w-3.5 h-3.5" />}
+                  >
+                    {t('masterData.warehouses.createBtn')}
+                  </Button>
+                ) : undefined
+              }
+            />
+          </Card>
+        </StaggerItem>
+      </StaggerGroup>
 
       <WarehouseFormModal
         open={formOpen}

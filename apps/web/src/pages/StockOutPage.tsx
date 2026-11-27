@@ -10,7 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
-import { Alert, Button, Card, Modal, Table, useToast, type Column } from '../design-system';
+import { Alert, AnimatedCounter, Button, Card, Modal, StaggerGroup, StaggerItem, Table, useToast, type Column } from '../design-system';
 import { useTranslation, type TranslationKey } from '../i18n';
 import { translateDomainLabel } from '../i18n/domainTranslate';
 import {
@@ -20,6 +20,7 @@ import {
   StockOrderDetailModal,
   StockOutFormModal,
   formatCurrencyVND,
+  useOrderDetailParam,
   useStockOutOrders,
   type OrderStatus,
   type StockOutFormData,
@@ -52,7 +53,7 @@ export const StockOutPage: React.FC = () => {
   const [formOpen, setFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
-  const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
+  const { detailOrderId, openOrderDetail, closeOrderDetail } = useOrderDetailParam();
   const [deleteTarget, setDeleteTarget] = useState<StockOutOrder | null>(null);
   const [toast, setToast] = useState<{ variant: 'success' | 'error'; message: string } | null>(
     null
@@ -85,7 +86,7 @@ export const StockOutPage: React.FC = () => {
   const handleOpenEdit = (order: StockOutOrder) => {
     setFormMode('edit');
     setEditingOrderId(order.id);
-    setDetailOrderId(null);
+    closeOrderDetail();
     setFormOpen(true);
   };
 
@@ -153,7 +154,7 @@ export const StockOutPage: React.FC = () => {
           onClick={(e) => {
             if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
               e.preventDefault();
-              setDetailOrderId(record.id);
+              openOrderDetail(record.id);
             }
           }}
           className="font-mono font-semibold text-[#0284C7] hover:underline text-left cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-sm"
@@ -223,7 +224,7 @@ export const StockOutPage: React.FC = () => {
       align: 'right',
       render: (_, record) => (
         <span className="font-mono font-semibold tabular-nums text-[#0F172A] whitespace-nowrap">
-          {formatCurrencyVND(record.totalAmount)}
+          {formatCurrencyVND(record.totalAmount, language)}
         </span>
       ),
     },
@@ -253,7 +254,7 @@ export const StockOutPage: React.FC = () => {
           <button
             type="button"
             data-testid={`btn-view-${record.code}`}
-            onClick={() => setDetailOrderId(record.id)}
+            onClick={() => openOrderDetail(record.id)}
             title={t('stockOps.shared.viewTooltip')}
             aria-label={t('stockOps.shared.viewAria', { code: record.code })}
             className="p-1.5 rounded-md text-[#475569] hover:text-[#0284C7] hover:bg-[#F0F9FF] transition-colors cursor-pointer"
@@ -289,135 +290,154 @@ export const StockOutPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('nav.stockOut')}
-        description={t('stockOps.outPage.subtitle')}
-        actions={
-          canCreate ? (
-            <Button
-              id="btn-create-stock-out"
-              variant="primary"
-              iconLeft={<FilePlus2 className="w-4 h-4" />}
-              onClick={handleOpenCreate}
-            >
-              {t('stockOps.outPage.createButton')}
-            </Button>
-          ) : undefined
-        }
-      />
-
-      {!canCreate && <RoleScopeNotice role={activeRole} context="restricted" />}
-
-      {toast && (
-        <Alert
-          variant={toast.variant}
-          message={toast.message}
-          dismissible
-          onDismiss={() => setToast(null)}
-        />
-      )}
-
-      {/* Summary KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card padding="sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-[#64748B]">
-                {t('stockOps.outPage.kpiTotal')}
-              </p>
-              <p className="text-2xl font-bold font-mono tabular-nums text-[#0F172A] mt-1">
-                {orders.length}
-              </p>
-            </div>
-            <div className="p-2.5 rounded-lg bg-[#F0F9FF] text-[#0284C7]">
-              <ClipboardList className="w-5 h-5" />
-            </div>
-          </div>
-        </Card>
-
-        <Card padding="sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-[#64748B]">
-                {t('stockOps.shared.pendingApproval')}
-              </p>
-              <p className="text-2xl font-bold font-mono tabular-nums text-[#D97706] mt-1">
-                {submittedCount}
-              </p>
-            </div>
-            <div className="p-2.5 rounded-lg bg-[#FFFBEB] text-[#D97706]">
-              <Clock className="w-5 h-5" />
-            </div>
-          </div>
-        </Card>
-
-        <Card padding="sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-[#64748B]">
-                {t('stockOps.shared.completed')}
-              </p>
-              <p className="text-2xl font-bold font-mono tabular-nums text-[#16A34A] mt-1">
-                {completedCount}
-              </p>
-            </div>
-            <div className="p-2.5 rounded-lg bg-[#ECFDF5] text-[#16A34A]">
-              <CheckCircle2 className="w-5 h-5" />
-            </div>
-          </div>
-        </Card>
-
-        <Card padding="sm">
-          <div className="flex items-center justify-between">
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-[#64748B]">
-                {t('stockOps.outPage.kpiTotalValue')}
-              </p>
-              <p className="text-lg font-bold font-mono tabular-nums text-[#0F172A] mt-1 truncate">
-                {formatCurrencyVND(totalValue)}
-              </p>
-            </div>
-            <div className="p-2.5 rounded-lg bg-[#F8FAFC] text-[#475569]">
-              <PackageMinus className="w-5 h-5" />
-            </div>
-          </div>
-        </Card>
-      </div>
-
-      {/* Filters & Orders Table */}
-      <Card
-        title={t('stockOps.outPage.cardTitle')}
-        description={t('stockOps.outPage.cardDescription', {
-          shown: filteredOrders.length,
-          total: orders.length,
-        })}
-      >
-        <div className="space-y-4">
-          <OrderFiltersBar
-            filters={filters}
-            currentActor={currentActor}
-            searchPlaceholder={t('stockOps.outPage.searchPlaceholder')}
-            onSearchChange={setSearch}
-            onStatusChange={setStatus}
-            onWarehouseChange={setWarehouseCode}
-            onActorChange={setCurrentActor}
-            onReset={resetFilters}
-          />
-
-          <Table
-            columns={columns}
-            data={filteredOrders}
-            caption={t('stockOps.outPage.cardTitle')}
-            emptyTitle={t('stockOps.outPage.emptyTitle')}
-            emptyDescription={t('stockOps.outPage.emptyDescription')}
-            emptyAction={
-              <Button variant="secondary" size="sm" onClick={resetFilters}>
-                {t('stockOps.shared.resetFilters')}
-              </Button>
+      <StaggerGroup preset="sections" className="space-y-6">
+        <StaggerItem>
+          <PageHeader
+            title={t('nav.stockOut')}
+            description={t('stockOps.outPage.subtitle')}
+            actions={
+              canCreate ? (
+                <Button
+                  id="btn-create-stock-out"
+                  variant="primary"
+                  iconLeft={<FilePlus2 className="w-4 h-4" />}
+                  onClick={handleOpenCreate}
+                >
+                  {t('stockOps.outPage.createButton')}
+                </Button>
+              ) : undefined
             }
           />
-        </div>
-      </Card>
+        </StaggerItem>
+
+        {!canCreate && <RoleScopeNotice role={activeRole} context="restricted" />}
+
+        {toast && (
+          <Alert
+            variant={toast.variant}
+            message={toast.message}
+            dismissible
+            onDismiss={() => setToast(null)}
+          />
+        )}
+
+        {/* Summary KPI Strip */}
+        <StaggerItem>
+          <StaggerGroup preset="cards" isolate className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <StaggerItem index={0}>
+              <Card padding="sm" className="h-full">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-medium text-[#64748B]">
+                      {t('stockOps.outPage.kpiTotal')}
+                    </p>
+                    <p className="text-2xl font-bold font-mono tabular-nums text-[#0F172A] mt-1">
+                      <AnimatedCounter value={orders.length} />
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-[#F0F9FF] text-[#0284C7]">
+                    <ClipboardList className="w-5 h-5" />
+                  </div>
+                </div>
+              </Card>
+            </StaggerItem>
+
+            <StaggerItem index={1}>
+              <Card padding="sm" className="h-full">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-medium text-[#64748B]">
+                      {t('stockOps.shared.pendingApproval')}
+                    </p>
+                    <p className="text-2xl font-bold font-mono tabular-nums text-[#D97706] mt-1">
+                      <AnimatedCounter value={submittedCount} />
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-[#FFFBEB] text-[#D97706]">
+                    <Clock className="w-5 h-5" />
+                  </div>
+                </div>
+              </Card>
+            </StaggerItem>
+
+            <StaggerItem index={2}>
+              <Card padding="sm" className="h-full">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-medium text-[#64748B]">
+                      {t('stockOps.shared.completed')}
+                    </p>
+                    <p className="text-2xl font-bold font-mono tabular-nums text-[#16A34A] mt-1">
+                      <AnimatedCounter value={completedCount} />
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-[#ECFDF5] text-[#16A34A]">
+                    <CheckCircle2 className="w-5 h-5" />
+                  </div>
+                </div>
+              </Card>
+            </StaggerItem>
+
+            <StaggerItem index={3}>
+              <Card padding="sm" className="h-full">
+                <div className="flex items-center justify-between">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[#64748B]">
+                      {t('stockOps.outPage.kpiTotalValue')}
+                    </p>
+                    <p className="text-lg font-bold font-mono tabular-nums text-[#0F172A] mt-1 truncate">
+                      <AnimatedCounter
+                        value={totalValue}
+                        format={(n) => formatCurrencyVND(n, language)}
+                      />
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-[#F8FAFC] text-[#475569]">
+                    <PackageMinus className="w-5 h-5" />
+                  </div>
+                </div>
+              </Card>
+            </StaggerItem>
+          </StaggerGroup>
+        </StaggerItem>
+
+        {/* Filters & Orders Table */}
+        <StaggerItem>
+          <Card
+            title={t('stockOps.outPage.cardTitle')}
+            description={t('stockOps.outPage.cardDescription', {
+              shown: filteredOrders.length,
+              total: orders.length,
+            })}
+          >
+            <div className="space-y-4">
+              <OrderFiltersBar
+                filters={filters}
+                currentActor={currentActor}
+                searchPlaceholder={t('stockOps.outPage.searchPlaceholder')}
+                onSearchChange={setSearch}
+                onStatusChange={setStatus}
+                onWarehouseChange={setWarehouseCode}
+                onActorChange={setCurrentActor}
+                onReset={resetFilters}
+              />
+
+              <Table
+                columns={columns}
+                data={filteredOrders}
+                caption={t('stockOps.outPage.cardTitle')}
+                emptyTitle={t('stockOps.outPage.emptyTitle')}
+                emptyDescription={t('stockOps.outPage.emptyDescription')}
+                emptyAction={
+                  <Button variant="secondary" size="sm" onClick={resetFilters}>
+                    {t('stockOps.shared.resetFilters')}
+                  </Button>
+                }
+              />
+            </div>
+          </Card>
+        </StaggerItem>
+      </StaggerGroup>
 
       <StockOutFormModal
         open={formOpen}
@@ -433,7 +453,7 @@ export const StockOutPage: React.FC = () => {
         order={detailOrder}
         currentActor={currentActor}
         onActorChange={setCurrentActor}
-        onClose={() => setDetailOrderId(null)}
+        onClose={closeOrderDetail}
         onEditDraft={detailOrder && canCreate ? () => handleOpenEdit(detailOrder) : undefined}
         onTransition={handleTransition}
         canCreate={canCreate}

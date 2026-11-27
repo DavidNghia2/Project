@@ -24,7 +24,8 @@ import {
   DesignSystemDemo,
   LandingPage,
 } from '../../pages';
-import { LoginPage, RegisterPage } from '../../features/auth';
+import { LoginPage } from '../../features/auth/LoginPage';
+import { RegisterPage } from '../../features/auth/RegisterPage';
 
 function flattenKeys(obj: Record<string, unknown>, prefix = ''): Record<string, unknown> {
   const out: Record<string, unknown> = {};

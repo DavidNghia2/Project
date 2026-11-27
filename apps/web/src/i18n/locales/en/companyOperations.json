@@ -1,0 +1,17 @@
+{
+  "group": "Internal warehouse group",
+  "country": "Country",
+  "zone": "Time zone",
+  "currency": "Reporting currency",
+  "city": "City",
+  "postal": "Postal code",
+  "region": "State, province or region",
+  "choose": "Select an option",
+  "invalid": "Choose a valid country and time zone.",
+  "remove": "Permanently remove from company",
+  "warning": "Removing {name} ({email}) from {company} revokes access and removes {count} warehouse assignments. Their account and transaction history remain. A new invitation is required to rejoin.",
+  "confirmEmail": "Retype the member’s email address",
+  "removed": "Member removed from the company.",
+  "forbidden": "You do not have permission to remove this member.",
+  "changed": "The membership has changed. Reload the list before trying again."
+}

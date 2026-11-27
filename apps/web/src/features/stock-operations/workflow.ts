@@ -1,6 +1,7 @@
 import type { Product } from '../products/types';
 import { INITIAL_PRODUCTS } from '../products/mockData';
 import type { Language } from '../../i18n';
+import { formatCurrency } from '../../i18n/format';
 import { translateKey } from '../../i18n/translate';
 import type {
   LineValidationError,
@@ -43,9 +44,8 @@ export function calcOrderTotals(
   );
 }
 
-export function formatCurrencyVND(amount: number): string {
-  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
-  return `${new Intl.NumberFormat('vi-VN').format(safe)} ₫`;
+export function formatCurrencyVND(amount: number, language: Language = 'vi'): string {
+  return formatCurrency(amount, language, 'VND');
 }
 
 export function getWarehouseAvailableStock(

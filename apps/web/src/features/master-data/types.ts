@@ -14,6 +14,11 @@ export interface ProductReferenceSummary {
 
 /* ---------------- 1. Warehouses ---------------- */
 export interface Warehouse {
+  groupName?: string;
+  country?: string;
+  timezone?: string;
+  city?: string;
+  postalCode?: string;
   id: string;
   code: string;
   name: string;
@@ -30,6 +35,11 @@ export interface Warehouse {
 }
 
 export interface WarehouseFormData {
+  groupName?: string;
+  country?: string;
+  timezone?: string;
+  city?: string;
+  postalCode?: string;
   code: string;
   name: string;
   region: string;

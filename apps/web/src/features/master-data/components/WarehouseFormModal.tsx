@@ -1,14 +1,24 @@
-import React, { useState } from 'react';
-import { Modal, Button, Input, Select } from '../../../design-system';
+import React, { useMemo, useState } from 'react';
+import { Modal, Button, Input, Select, StaggerGroup, StaggerItem } from '../../../design-system';
 import { WAREHOUSE_REGIONS } from '../mockData';
 import type { Warehouse, WarehouseFormData, WarehouseType, MasterStatus, ValidationErrors } from '../types';
 import { useTranslation } from '../../../i18n';
 import { translateDomainLabel } from '../../../i18n/domainTranslate';
+import { locationOptions, timeZoneOptions, validLocation } from '../../../i18n/locations';
+import { useAuth } from '../../auth/useAuth';
+
+export interface WarehouseFormSubmitResult {
+  success: boolean;
+  errors?: ValidationErrors;
+  serverError?: string;
+}
 
 export interface WarehouseFormModalProps {
   open: boolean;
   onClose: () => void;
-  onSubmit: (data: WarehouseFormData) => { success: boolean; errors?: ValidationErrors };
+  onSubmit: (
+    data: WarehouseFormData
+  ) => WarehouseFormSubmitResult | Promise<WarehouseFormSubmitResult>;
   initialItem?: Warehouse | null;
   mode: 'create' | 'edit';
 }
@@ -30,7 +40,9 @@ interface WarehouseFormContentProps {
   initialItem?: Warehouse | null;
   mode: 'create' | 'edit';
   onClose: () => void;
-  onSubmit: (data: WarehouseFormData) => { success: boolean; errors?: ValidationErrors };
+  onSubmit: (
+    data: WarehouseFormData
+  ) => WarehouseFormSubmitResult | Promise<WarehouseFormSubmitResult>;
 }
 
 const WarehouseFormContent: React.FC<WarehouseFormContentProps> = ({
@@ -40,10 +52,17 @@ const WarehouseFormContent: React.FC<WarehouseFormContentProps> = ({
   onSubmit,
 }) => {
   const { t, language } = useTranslation();
+  const { isMockMode, user } = useAuth();
+  const countries = useMemo(() => locationOptions(language), [language]);
   const [formData, setFormData] = useState<WarehouseFormData>(() => {
     if (mode === 'edit' && initialItem) {
       return {
         code: initialItem.code,
+        country: initialItem.country,
+        timezone: initialItem.timezone,
+        city: initialItem.city,
+        postalCode: initialItem.postalCode,
+        groupName: initialItem.groupName,
         name: initialItem.name,
         region: initialItem.region,
         type: initialItem.type,
@@ -55,31 +74,51 @@ const WarehouseFormContent: React.FC<WarehouseFormContentProps> = ({
         status: initialItem.status,
       };
     }
-    return defaultWarehouseForm;
+    return isMockMode ? defaultWarehouseForm : {
+      ...defaultWarehouseForm,
+      region: '',
+      country: user?.company?.country ?? '',
+      timezone: user?.company?.timezone ?? '',
+    };
   });
 
   const [errors, setErrors] = useState<ValidationErrors>({});
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (field: keyof WarehouseFormData, value: string | number) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData((prev) => ({ ...prev, [field]: value, ...(field === 'country' ? { timezone: '' } : {}) }));
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: undefined }));
     }
+    if (serverError) setServerError(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = onSubmit(formData);
-    if (res.success) {
-      onClose();
-    } else if (res.errors) {
-      setErrors(res.errors);
+    setServerError(null);
+    if (!isMockMode && !validLocation(formData.country, formData.timezone)) {
+      setServerError(t('companyOperations.invalid'));
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await onSubmit(formData);
+      if (res.success) {
+        onClose();
+      } else {
+        if (res.errors) setErrors(res.errors);
+        if (res.serverError) setServerError(res.serverError);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-4 text-xs sm:text-sm">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <form noValidate onSubmit={handleSubmit} className="text-xs sm:text-sm">
+      <StaggerGroup preset="form" isolate className="space-y-4">
+        <StaggerItem index={0} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input
           id="wh-input-code"
           label={t('masterData.warehouses.formCodeLabel')}
@@ -100,9 +139,24 @@ const WarehouseFormContent: React.FC<WarehouseFormContentProps> = ({
           error={errors.name}
           size="sm"
         />
-      </div>
+      </StaggerItem>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {!isMockMode && <StaggerItem index={1} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Select label={t('companyOperations.country')} value={formData.country ?? ''} required
+          options={[{ value: '', label: t('companyOperations.choose') }, ...countries]}
+          onChange={(event) => handleChange('country', event.target.value)} />
+        <Select label={t('companyOperations.zone')} value={formData.timezone ?? ''} required
+          options={[{ value: '', label: t('companyOperations.choose') },
+            ...(!formData.timezone || timeZoneOptions.some((item) => item.value === formData.timezone)
+              ? [] : [{ value: formData.timezone, label: formData.timezone }]), ...timeZoneOptions]}
+          onChange={(event) => handleChange('timezone', event.target.value)} />
+        <Input label={t('companyOperations.city')} value={formData.city ?? ''} onChange={(event) => handleChange('city', event.target.value)} />
+        <Input label={t('companyOperations.postal')} value={formData.postalCode ?? ''} onChange={(event) => handleChange('postalCode', event.target.value)} />
+        <Input label={t('companyOperations.group')} value={formData.groupName ?? ''} maxLength={120}
+          onChange={(event) => handleChange('groupName', event.target.value)} />
+      </StaggerItem>}
+      <StaggerItem index={2} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {isMockMode ? (
         <Select
           id="wh-select-region"
           label={t('masterData.warehouses.formRegionLabel')}
@@ -116,6 +170,8 @@ const WarehouseFormContent: React.FC<WarehouseFormContentProps> = ({
           }))}
           size="sm"
         />
+        ) : <Input label={t('companyOperations.region')} value={formData.region}
+          onChange={(event) => handleChange('region', event.target.value)} size="sm" />}
         <Select
           id="wh-select-type"
           label={t('masterData.warehouses.formTypeLabel')}
@@ -141,20 +197,22 @@ const WarehouseFormContent: React.FC<WarehouseFormContentProps> = ({
           ]}
           size="sm"
         />
-      </div>
+      </StaggerItem>
 
-      <Input
-        id="wh-input-address"
-        label={t('masterData.warehouses.formAddressLabel')}
-        required
-        placeholder={t('masterData.warehouses.formAddressPlaceholder')}
-        value={formData.address}
-        onChange={(e) => handleChange('address', e.target.value)}
-        error={errors.address}
-        size="sm"
-      />
+      <StaggerItem index={2}>
+        <Input
+          id="wh-input-address"
+          label={t('masterData.warehouses.formAddressLabel')}
+          required
+          placeholder={t('masterData.warehouses.formAddressPlaceholder')}
+          value={formData.address}
+          onChange={(e) => handleChange('address', e.target.value)}
+          error={errors.address}
+          size="sm"
+        />
+      </StaggerItem>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <StaggerItem index={3} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Input
           id="wh-input-manager"
           label={t('masterData.warehouses.formManagerLabel')}
@@ -186,32 +244,41 @@ const WarehouseFormContent: React.FC<WarehouseFormContentProps> = ({
           error={errors.capacityPercent}
           size="sm"
         />
-      </div>
+      </StaggerItem>
 
-      <div>
-        <label htmlFor="wh-input-desc" className="block text-xs font-medium text-[#0F172A] mb-1">
-          {t('masterData.warehouses.formNotesLabel')}
-        </label>
-        <textarea
-          id="wh-input-desc"
-          rows={2}
-          placeholder={t('masterData.warehouses.formNotesPlaceholder')}
-          value={formData.description}
-          onChange={(e) => handleChange('description', e.target.value)}
-          className="w-full px-3 py-2 border border-[#CBD5E1] rounded-md text-xs sm:text-sm bg-white text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB]"
-        />
-      </div>
+      <StaggerItem index={4} className="space-y-4">
+        <div>
+          <label htmlFor="wh-input-desc" className="block text-xs font-medium text-[#0F172A] mb-1">
+            {t('masterData.warehouses.formNotesLabel')}
+          </label>
+          <textarea
+            id="wh-input-desc"
+            rows={2}
+            placeholder={t('masterData.warehouses.formNotesPlaceholder')}
+            value={formData.description}
+            onChange={(e) => handleChange('description', e.target.value)}
+            className="w-full px-3 py-2 border border-[#CBD5E1] rounded-md text-xs sm:text-sm bg-white text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB]"
+          />
+        </div>
 
-      <div className="pt-4 border-t border-[#E2E8F0] flex items-center justify-end gap-3">
-        <Button variant="secondary" size="sm" onClick={onClose} type="button">
-          {t('masterData.common.cancelBtn')}
-        </Button>
-        <Button id="btn-submit-warehouse" variant="primary" size="sm" type="submit">
-          {mode === 'create'
-            ? t('masterData.warehouses.formCreateSubmit')
-            : t('masterData.common.saveBtn')}
-        </Button>
-      </div>
+        {serverError && (
+          <p role="alert" className="text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-md px-3 py-2">
+            {serverError}
+          </p>
+        )}
+
+        <div className="pt-4 border-t border-[#E2E8F0] flex items-center justify-end gap-3">
+          <Button variant="secondary" size="sm" onClick={onClose} type="button" disabled={submitting}>
+            {t('masterData.common.cancelBtn')}
+          </Button>
+          <Button id="btn-submit-warehouse" variant="primary" size="sm" type="submit" loading={submitting}>
+            {mode === 'create'
+              ? t('masterData.warehouses.formCreateSubmit')
+              : t('masterData.common.saveBtn')}
+          </Button>
+        </div>
+      </StaggerItem>
+      </StaggerGroup>
     </form>
   );
 };

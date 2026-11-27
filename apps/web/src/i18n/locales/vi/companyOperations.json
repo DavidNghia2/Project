@@ -1,0 +1,17 @@
+{
+  "group": "Nhóm kho nội bộ",
+  "country": "Quốc gia",
+  "zone": "Múi giờ",
+  "currency": "Tiền tệ báo cáo",
+  "city": "Thành phố",
+  "postal": "Mã bưu chính",
+  "region": "Tỉnh, bang hoặc vùng hành chính",
+  "choose": "Chọn một giá trị",
+  "invalid": "Vui lòng chọn quốc gia và múi giờ hợp lệ.",
+  "remove": "Xóa vĩnh viễn khỏi công ty",
+  "warning": "Xóa {name} ({email}) khỏi {company} sẽ thu hồi quyền và gỡ {count} phân công kho. Tài khoản và lịch sử chứng từ vẫn được lưu. Người này cần lời mời mới để quay lại.",
+  "confirmEmail": "Nhập lại địa chỉ email của thành viên",
+  "removed": "Đã xóa thành viên khỏi công ty.",
+  "forbidden": "Bạn không có quyền xóa thành viên này.",
+  "changed": "Thông tin thành viên đã thay đổi. Vui lòng tải lại danh sách."
+}

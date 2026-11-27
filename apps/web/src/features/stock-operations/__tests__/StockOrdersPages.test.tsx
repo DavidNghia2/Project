@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { I18nProvider } from '../../../i18n';
 import { StockInPage } from '../../../pages/StockInPage';
 import { StockOutPage } from '../../../pages/StockOutPage';
@@ -10,7 +11,9 @@ import { getWarehouseAvailableStock } from '../workflow';
 function renderStockIn() {
   return render(
     <I18nProvider>
-      <StockInPage />
+      <MemoryRouter initialEntries={['/stock-in']}>
+        <StockInPage />
+      </MemoryRouter>
     </I18nProvider>
   );
 }
@@ -18,7 +21,9 @@ function renderStockIn() {
 function renderStockOut() {
   return render(
     <I18nProvider>
-      <StockOutPage />
+      <MemoryRouter initialEntries={['/stock-out']}>
+        <StockOutPage />
+      </MemoryRouter>
     </I18nProvider>
   );
 }
